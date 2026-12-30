@@ -1,6 +1,7 @@
 import express from 'express';
 import mongoose from 'mongoose';
 import { buildRecord } from './record.js';
+import { buildStats } from './stats.js';
 
 const Mixed = mongoose.Schema.Types.Mixed;
 export const ToolLog = mongoose.model('ToolLog', new mongoose.Schema({
@@ -12,6 +13,8 @@ const Counter = mongoose.model('Counter', new mongoose.Schema({ _id: String, n: 
 
 export const callRoutes = express.Router()
   .get('/', async (req, res) => res.json(await Call.find().sort('-createdAt').limit(50).lean()))
+  .get('/stats', async (req, res) => res.json(buildStats(await Call.find({}, 'callId record').sort('-createdAt').lean())))
+  .get('/handoff/:id', async (req, res) => res.json(await mongoose.model('Handoff').findOne({ callId: req.params.id }).lean()))
   .post('/', async (req, res) => {
     const { vapiCallId, transcript, settings } = req.body ?? {};
     if (typeof vapiCallId !== 'string' || !Array.isArray(transcript)) return res.sendStatus(400);

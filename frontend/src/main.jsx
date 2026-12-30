@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import VapiModule from '@vapi-ai/web';
 import './style.css';
 import History from './history.jsx';
+import Dashboard from './dashboard.jsx';
 import { Panel, useSettings, voiceFor, variablesFor } from './settings.jsx';
 
 const { VITE_VAPI_PUBLIC_KEY: KEY, VITE_VAPI_ASSISTANT_ID: ID, VITE_API_URL: API = '' } = import.meta.env;
@@ -18,6 +19,19 @@ function App() {
   const preview = useRef(false), sent = useRef('');
   const log = useRef([]), callId = useRef(null), used = useRef(null);
   const [saved, setSaved] = useState(0);
+  const [handoff, setHandoff] = useState(null);
+  const live = ['Listening', 'Thinking', 'Speaking'].includes(status);
+  useEffect(() => {
+    if (!live || handoff || preview.current) return;
+    const timer = setInterval(async () => {
+      if (!callId.current) return;
+      try {
+        const r = await fetch(`${API}/api/calls/handoff/${callId.current}`);
+        if (r.ok) setHandoff(await r.json());
+      } catch { /* try again on the next tick */ }
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [live, handoff]);
   const heardAt = useRef(null), delay = useRef(null);
 
   const loadOrders = async () => {
@@ -43,6 +57,8 @@ function App() {
       const r = await fetch(`${API}/api/calls`, { method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ vapiCallId, transcript: log.current, settings: used.current }) });
       if (!r.ok) throw new Error();
+      const record = await r.json();
+      if (record.handoff) setHandoff(record.handoff);
       setSaved(n => n + 1);
     } catch { setError('The call ended, but its record could not be saved.'); }
   };
@@ -90,7 +106,7 @@ function App() {
     preview.current = Boolean(previewVoice);
     const s = previewVoice ? { ...settings, voice: previewVoice } : settings;
     sent.current = JSON.stringify(variablesFor(s));
-    log.current = []; callId.current = null; used.current = s;
+    setHandoff(null); log.current = []; callId.current = null; used.current = s;
     setError(''); setLines([]); heardAt.current = delay.current = null; setStatus('Connecting');
     try {
       const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -117,6 +133,13 @@ function App() {
           <strong role="status">{status}</strong>
         </div>
         {error && <p className="error" role="alert">{error}</p>}
+        {handoff && (
+          <div className="handoff" role="alert">
+            <h2>Connecting to a person (simulated)</h2>
+            <p>Customer: {handoff.customerName ?? 'Not verified'}<br />Order: {handoff.orderId ?? 'None'}<br />
+              Reason: {handoff.reason}<br />Summary: {handoff.summary}</p>
+          </div>
+        )}
         <ol>
           {!lines.length && <li>The transcript appears here once you start talking.</li>}
           {lines.map((l, i) => (
@@ -126,6 +149,7 @@ function App() {
             </li>
           ))}
         </ol>
+        <Dashboard api={API} refresh={saved} />
         <History api={API} refresh={saved} />
       </section>
       <aside>
