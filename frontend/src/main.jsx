@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { useEffect, useRef, useState } from 'react';
 import VapiModule from '@vapi-ai/web';
 import './style.css';
+import History from './history.jsx';
 import { Panel, useSettings, voiceFor, variablesFor } from './settings.jsx';
 
 const { VITE_VAPI_PUBLIC_KEY: KEY, VITE_VAPI_ASSISTANT_ID: ID, VITE_API_URL: API = '' } = import.meta.env;
@@ -15,6 +16,8 @@ function App() {
   const [error, setError] = useState('');
   const [settings, setSettings] = useSettings();
   const preview = useRef(false), sent = useRef('');
+  const log = useRef([]), callId = useRef(null), used = useRef(null);
+  const [saved, setSaved] = useState(0);
   const heardAt = useRef(null), delay = useRef(null);
 
   const loadOrders = async () => {
@@ -32,12 +35,24 @@ function App() {
     } catch { setError('Reset failed. Try again.'); }
   };
 
+  const saveCall = async () => {
+    const vapiCallId = callId.current;
+    callId.current = null;
+    if (!vapiCallId || preview.current) return;
+    try {
+      const r = await fetch(`${API}/api/calls`, { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ vapiCallId, transcript: log.current, settings: used.current }) });
+      if (!r.ok) throw new Error();
+      setSaved(n => n + 1);
+    } catch { setError('The call ended, but its record could not be saved.'); }
+  };
+
   useEffect(() => {
     loadOrders();
     if (!vapi) { setError('Voice is not set up: the Vapi public key is missing.'); return; }
     const on = {
       'call-start': () => setStatus('Listening'),
-      'call-end': () => { preview.current = false; setStatus('Ready'); loadOrders(); },
+      'call-end': () => { saveCall(); preview.current = false; setStatus('Ready'); loadOrders(); },
       'speech-start': () => {
         setStatus('Speaking');
         if (heardAt.current) delay.current = (Date.now() - heardAt.current) / 1000;
@@ -49,6 +64,7 @@ function App() {
         const line = { role: m.role, text: m.transcript, time: new Date().toLocaleTimeString() };
         if (m.role === 'user') { heardAt.current = Date.now(); setStatus('Thinking'); }
         else { line.delay = delay.current; delay.current = null; }
+        log.current.push(line);
         setLines(l => [...l, line]);
       },
       error: () => { setError('The call failed. Check your connection and try again.'); setStatus('Ready'); vapi.stop(); }
@@ -74,13 +90,18 @@ function App() {
     preview.current = Boolean(previewVoice);
     const s = previewVoice ? { ...settings, voice: previewVoice } : settings;
     sent.current = JSON.stringify(variablesFor(s));
+    log.current = []; callId.current = null; used.current = s;
     setError(''); setLines([]); heardAt.current = delay.current = null; setStatus('Connecting');
     try {
       const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
       mic.getTracks().forEach(t => t.stop());
     } catch { setError('Microphone is blocked. Allow it in your browser’s address bar, then start again.'); setStatus('Ready'); return; }
-    try { if (!(await vapi.start(ID, { voice: voiceFor(s), variableValues: variablesFor(s),
-      ...(previewVoice && { firstMessage: 'Hi, I am Aria from Aura Skincare. This is how I sound.', maxDurationSeconds: 20 }) }))) throw new Error(); }
+    try {
+      const call = await vapi.start(ID, { voice: voiceFor(s), variableValues: variablesFor(s),
+      ...(previewVoice && { firstMessage: 'Hi, I am Aria from Aura Skincare. This is how I sound.', maxDurationSeconds: 20 }) });
+      if (!call) throw new Error();
+      callId.current = call.id;
+    }
     catch { setError('Could not start the call. Try again shortly.'); setStatus('Ready'); }
   };
 
@@ -105,6 +126,7 @@ function App() {
             </li>
           ))}
         </ol>
+        <History api={API} refresh={saved} />
       </section>
       <aside>
         <Panel settings={settings} onChange={setSettings} onPreview={start} inCall={status !== 'Ready'} />

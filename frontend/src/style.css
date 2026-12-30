@@ -13,3 +13,5 @@ fieldset{border:1px solid var(--soft);border-radius:8px;margin:0;min-width:0}
 fieldset>label{display:block;margin:8px 0}
 fieldset select,fieldset textarea,fieldset input[type=range]{display:block;width:100%;box-sizing:border-box;font:inherit}
 fieldset button{padding:4px 12px;margin-left:8px}
+details{border:1px solid var(--soft);border-radius:8px;padding:8px 12px;margin:8px 0}
+pre{overflow-x:auto}.handoff{background:var(--soft);padding:8px 12px}

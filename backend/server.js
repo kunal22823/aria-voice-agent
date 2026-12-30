@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 import { createTools } from "./tools.js";
 import { seedOrders } from "./orders.js";
 import { corsFor } from "./cors.js";
+import { callRoutes, ToolLog } from "./calls.js";
 
 const { MONGODB_URI, VAPI_SECRET, PORT = 4000 } = process.env;
 if (!MONGODB_URI || !VAPI_SECRET)
@@ -53,11 +54,12 @@ const reset = async () => {
 };
 
 const app = express();
-app.use(["/api/health", "/api/orders"], corsFor(process.env.FRONTEND_URL));
+app.use(["/api/health", "/api/orders", "/api/calls"], corsFor(process.env.FRONTEND_URL));
 app.use(express.json({ limit: "1mb" }));
 app.get("/api/health", (req, res) =>
   res.json({ db: mongoose.connection.readyState === 1 }),
 );
+app.use("/api/calls", callRoutes);
 // Public demo helpers for the test panel
 app.get("/api/orders", async (req, res) =>
   res.json(await Order.find().sort("orderId").lean()),
@@ -89,6 +91,8 @@ app.post("/api/voice/tools", async (req, res) => {
         message: "Apologise and offer a human.",
       };
     }
+    await ToolLog.create({ vapiCallId: call.id, name, orderId: result.orderId ?? result.order?.orderId,
+      ok: result.ok, error: result.error }).catch((err) => console.error("tool log", err.message));
     results.push({ toolCallId: t.id, result: JSON.stringify(result) });
   }
   res.json({ results });
