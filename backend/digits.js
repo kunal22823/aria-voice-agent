@@ -1,32 +1,119 @@
-// Turns spoken numbers (English, Hinglish, Hindi) into a digit string. Unknown word => ''.
-const norm = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/\u093c/g, '').replace(/\u0901/g, '\u0902');
-const words = new Map();
-const add = (list, start = 0) => list.split(' ').forEach((w, i) =>
-  w.split('|').forEach(v => words.set(norm(v), String(start + i))));
 
-add('zero|oh|shunya|sifar one|ek two|do three|teen four|char|chaar five|paanch|panch six|chhe|chhah|che seven|saat|sat eight|aath|ath nine|nau');
-add('शून्य|ज़ीरो एक दो तीन चार पांच छह|छः|छे सात आठ नौ');
-add('दस ग्यारह बारह तेरह चौदह पंद्रह सोलह सत्रह अठारह उन्नीस', 10);
-add('बीस इक्कीस बाईस तेईस चौबीस पच्चीस छब्बीस सत्ताईस अट्ठाईस उनतीस', 20);
-add('तीस इकतीस बत्तीस तैंतीस चौंतीस पैंतीस छत्तीस सैंतीस अड़तीस उनतालीस', 30);
-add('चालीस इकतालीस बयालीस तैंतालीस चवालीस पैंतालीस छियालीस सैंतालीस अड़तालीस उनचास', 40);
-add('पचास इक्यावन बावन तिरपन चौवन पचपन छप्पन सत्तावन अट्ठावन उनसठ', 50);
-add('साठ इकसठ बासठ तिरसठ चौंसठ पैंसठ छियासठ सड़सठ अड़सठ उनहत्तर', 60);
-add('सत्तर इकहत्तर बहत्तर तिहत्तर चौहत्तर पचहत्तर छिहत्तर सतहत्तर अठहत्तर उन्यासी|उनासी', 70);
-add('अस्सी इक्यासी बयासी तिरासी चौरासी पचासी छियासी सत्तासी अट्ठासी नवासी', 80);
-add('नब्बे इक्यानवे बानवे तिरानवे चौरानवे पचानवे छियानवे सत्तानवे अट्ठानवे निन्यानवे', 90);
+const normalizeText = (value) =>
+  String(value ?? '')
+    .toLowerCase()
+    .normalize('NFC')
+    .replace(/[०-९]/g, (digit) =>
+      String(digit.charCodeAt(0) - 0x966)
+    )
+    .replace(/[।,;]+/g, ' ')
+    .trim();
 
-export function toDigits(input) {
-  const text = norm(input).replace(/[०-९]/g, d => d.charCodeAt(0) - 0x966);
-  let out = '', repeat = 1;
-  for (const t of text.split(/[\s,.\-]+/).filter(Boolean)) {
-    if (t === 'double') repeat = 2;
-    else if (t === 'triple') repeat = 3;
-    else {
-      const d = /^\d+$/.test(t) ? t : words.get(t);
-      if (d === undefined) return '';
-      out += d.repeat(repeat); repeat = 1;
-    }
+const numberWords = new Map();
+
+const addWords = (entries) => {
+  for (const [word, value] of entries) {
+    numberWords.set(normalizeText(word), String(value));
   }
-  return out;
+};
+
+addWords([
+  ['zero', 0], ['oh', 0], ['shunya', 0], ['sifar', 0],
+  ['one', 1], ['ek', 1], ['एक', 1],
+  ['two', 2], ['do', 2], ['दो', 2],
+  ['three', 3], ['teen', 3], ['तीन', 3],
+  ['four', 4], ['char', 4], ['chaar', 4], ['चार', 4],
+  ['five', 5], ['paanch', 5], ['panch', 5], ['पांच', 5], ['पाँच', 5],
+  ['six', 6], ['chhe', 6], ['chhah', 6], ['छह', 6], ['छः', 6],
+  ['seven', 7], ['saat', 7], ['sat', 7], ['सात', 7],
+  ['eight', 8], ['aath', 8], ['ath', 8], ['आठ', 8],
+  ['nine', 9], ['nau', 9], ['नौ', 9],
+  ['दस', 10], ['ग्यारह', 11], ['बारह', 12],
+  ['तेरह', 13], ['चौदह', 14], ['पंद्रह', 15],
+  ['सोलह', 16], ['सत्रह', 17], ['अठारह', 18], ['उन्नीस', 19],
+  ['बीस', 20], ['इक्कीस', 21], ['बाईस', 22], ['तेईस', 23],
+  ['चौबीस', 24], ['पच्चीस', 25], ['छब्बीस', 26],
+  ['सत्ताईस', 27], ['अट्ठाईस', 28], ['उनतीस', 29],
+  ['तीस', 30], ['इकतीस', 31], ['बत्तीस', 32], ['तैंतीस', 33],
+  ['चौंतीस', 34], ['पैंतीस', 35], ['छत्तीस', 36],
+  ['सैंतीस', 37], ['अड़तीस', 38], ['उनतालीस', 39],
+  ['चालीस', 40], ['इकतालीस', 41], ['बयालीस', 42],
+  ['तैंतालीस', 43], ['चवालीस', 44], ['पैंतालीस', 45],
+  ['छियालीस', 46], ['सैंतालीस', 47], ['अड़तालीस', 48],
+  ['उनचास', 49],
+  ['पचास', 50], ['इक्यावन', 51], ['बावन', 52],
+  ['तिरपन', 53], ['चौवन', 54], ['पचपन', 55],
+  ['छप्पन', 56], ['सत्तावन', 57], ['अट्ठावन', 58], ['उनसठ', 59],
+  ['साठ', 60], ['इकसठ', 61], ['बासठ', 62], ['तिरसठ', 63],
+  ['चौंसठ', 64], ['पैंसठ', 65], ['छियासठ', 66],
+  ['सड़सठ', 67], ['अड़सठ', 68], ['उनहत्तर', 69],
+  ['सत्तर', 70], ['इकहत्तर', 71], ['बहत्तर', 72],
+  ['तिहत्तर', 73], ['चौहत्तर', 74], ['पचहत्तर', 75],
+  ['छिहत्तर', 76], ['सतहत्तर', 77], ['अठहत्तर', 78],
+  ['उन्यासी', 79], ['उनासी', 79],
+  ['अस्सी', 80], ['इक्यासी', 81], ['बयासी', 82],
+  ['तिरासी', 83], ['चौरासी', 84], ['पचासी', 85],
+  ['छियासी', 86], ['सत्तासी', 87], ['अट्ठासी', 88], ['नवासी', 89],
+  ['नब्बे', 90], ['इक्यानवे', 91], ['बानवे', 92],
+  ['तिरानवे', 93], ['चौरानवे', 94], ['पचानवे', 95],
+  ['छियानवे', 96], ['सत्तानवे', 97], ['अट्ठानवे', 98],
+  ['निन्यानवे', 99],
+  ['hundred', 100], ['सौ', 100],
+]);
+
+const units = new Set([
+  '0','1','2','3','4','5','6','7','8','9'
+]);
+
+/**
+ * Converts spoken digit sequences into a digit string.
+ *
+ * Examples:
+ * "four three two one" => "4321"
+ * "चार तीन दो एक" => "4321"
+ * "double one double seven" => "1177"
+ * "ग्यारह सतहत्तर" => "1177"
+ *
+ * Unknown words return an empty string.
+ */
+export function toDigits(input) {
+  const text = normalizeText(input);
+
+  if (!text) return '';
+
+  const tokens = text.split(/[\s-]+/).filter(Boolean);
+
+  let result = '';
+  let repeat = 1;
+
+  for (const token of tokens) {
+    if (token === 'double') {
+      if (repeat !== 1) return '';
+      repeat = 2;
+      continue;
+    }
+
+    if (token === 'triple') {
+      if (repeat !== 1) return '';
+      repeat = 3;
+      continue;
+    }
+
+    let digits;
+
+    if (/^\d+$/.test(token)) {
+      digits = token;
+    } else {
+      digits = numberWords.get(token);
+    }
+
+    if (digits === undefined) {
+      return '';
+    }
+
+    result += digits.repeat(repeat);
+    repeat = 1;
+  }
+
+  return repeat === 1 ? result : '';
 }

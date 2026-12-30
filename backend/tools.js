@@ -1,19 +1,21 @@
 
 import { toDigits } from './digits.js';
 
-// Policy rules live here, not in the prompt.
-// store: find(orderId), cancelIfProcessing(orderId), saveHandoff(data)
+const normalizeOrderId = (input) => {
+  const text = String(input ?? '')
+    .trim()
+    .replace(/^order\s*/i, '')
+    .replace(/^ord[-\s]*/i, '');
 
-const normalize = (id) => {
-  const n = toDigits(
-    String(id ?? '').replace(/ord(er)?/i, '')
-  );
+  const digits = toDigits(text);
 
-  return n.length === 3 ? `ORD-${n}` : null;
+  return /^\d{3}$/.test(digits)
+    ? `ORD-${digits}`
+    : null;
 };
 
 export function createTools(store) {
-  const sessions = new Map(); // callId -> Set of verified order IDs
+  const sessions = new Map();
 
   const fail = (error, message) => ({
     ok: false,
@@ -21,26 +23,28 @@ export function createTools(store) {
     message
   });
 
-  const verified = (callId, id) =>
-    sessions.get(callId)?.has(id);
+  const verified = (callId, orderId) =>
+    sessions.get(callId)?.has(orderId) ?? false;
 
   return {
-    async get_order_details(callId, args) {
-      const id = normalize(args.orderId);
+    async get_order_details(callId, args = {}) {
+      const id = normalizeOrderId(args.orderId);
       const phone = toDigits(args.phoneLast4);
 
       if (!id || phone.length !== 4) {
         return fail(
           'MISSING_INPUT',
-          'Ask for the order ID and last 4 phone digits.'
+          'Ask for the order ID and last four phone digits.'
         );
       }
 
       const order = await store.find(id);
 
-      // Same reply for unknown order and wrong digits.
-      if (!order || order.phoneLast4 !== phone) {
-        return fail('NOT_VERIFIED', 'Details do not match. Ask again.');
+      if (!order || String(order.phoneLast4) !== phone) {
+        return fail(
+          'NOT_VERIFIED',
+          'Details do not match. Please check and try again.'
+        );
       }
 
       if (!sessions.has(callId)) {
@@ -49,22 +53,33 @@ export function createTools(store) {
 
       sessions.get(callId).add(id);
 
-      const { phoneLast4, _id, __v, ...safe } = order;
+      const {
+        phoneLast4,
+        _id,
+        __v,
+        ...safeOrder
+      } = order;
 
-      return { ok: true, order: safe };
+      return {
+        ok: true,
+        order: safeOrder
+      };
     },
 
-    async cancel_order(callId, args) {
-      const id = normalize(args.orderId);
+    async cancel_order(callId, args = {}) {
+      const id = normalizeOrderId(args.orderId);
 
       if (!id || !verified(callId, id)) {
-        return fail('NOT_VERIFIED', 'Verify the order first.');
+        return fail(
+          'NOT_VERIFIED',
+          'Verify the order before cancellation.'
+        );
       }
 
       if (args.confirmed !== true) {
         return fail(
           'NOT_CONFIRMED',
-          `Ask for a clear yes to cancel ${id}.`
+          `Ask for a clear yes before cancelling ${id}.`
         );
       }
 
@@ -81,7 +96,10 @@ export function createTools(store) {
       const order = await store.find(id);
 
       if (!order) {
-        return fail('NOT_CANCELLABLE', 'Order not found.');
+        return fail(
+          'NOT_CANCELLABLE',
+          'Order not found.'
+        );
       }
 
       return fail(
@@ -90,8 +108,8 @@ export function createTools(store) {
       );
     },
 
-    async transfer_to_human(callId, args) {
-      const id = normalize(args.orderId);
+    async transfer_to_human(callId, args = {}) {
+      const id = normalizeOrderId(args.orderId);
 
       const order =
         id && verified(callId, id)
@@ -111,6 +129,10 @@ export function createTools(store) {
         ok: true,
         message: 'Tell the customer you are connecting them to a person.'
       };
+    },
+
+    endSession(callId) {
+      sessions.delete(callId);
     }
   };
 }
