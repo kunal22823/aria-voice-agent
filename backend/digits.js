@@ -18,7 +18,7 @@ const addWords = (entries) => {
 };
 
 addWords([
-  ['zero', 0], ['oh', 0], ['shunya', 0], ['sifar', 0],
+  ['zero', 0], ['शून्य', 0], ['ज़ीरो', 0], ['जीरो', 0], ['oh', 0], ['shunya', 0], ['sifar', 0],
   ['one', 1], ['ek', 1], ['एक', 1],
   ['two', 2], ['do', 2], ['दो', 2],
   ['three', 3], ['teen', 3], ['तीन', 3],

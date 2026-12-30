@@ -3,6 +3,7 @@ import express from "express";
 import mongoose from "mongoose";
 import { createTools } from "./tools.js";
 import { seedOrders } from "./orders.js";
+import { corsFor } from "./cors.js";
 
 const { MONGODB_URI, VAPI_SECRET, PORT = 4000 } = process.env;
 if (!MONGODB_URI || !VAPI_SECRET)
@@ -52,6 +53,7 @@ const reset = async () => {
 };
 
 const app = express();
+app.use(["/api/health", "/api/orders"], corsFor(process.env.FRONTEND_URL));
 app.use(express.json({ limit: "1mb" }));
 app.get("/api/health", (req, res) =>
   res.json({ db: mongoose.connection.readyState === 1 }),
