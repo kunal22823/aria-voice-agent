@@ -17,6 +17,7 @@ function App() {
   const [error, setError] = useState('');
   const [settings, setSettings] = useSettings();
   const preview = useRef(false), sent = useRef('');
+  const control = useRef(null), applied = useRef('');
   const quiet = useRef(null), nudged = useRef(false), language = useRef('Auto-detect');
   const log = useRef([]), callId = useRef(null), used = useRef(null);
   const [saved, setSaved] = useState(0);
@@ -124,10 +125,28 @@ function App() {
     return () => clearTimeout(timer);
   }, [settings, status]);
 
+  // Speed and voice cannot be edited in place, so the backend hands the call over.
+  useEffect(() => {
+    if (!live || preview.current) return;
+    const next = `${settings.voice} ${settings.speed}`;
+    if (next === applied.current) return;
+    const timer = setTimeout(async () => {
+      try {
+        const r = await fetch(`${API}/api/calls/speed`, { method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ controlUrl: control.current, voice: settings.voice, speed: settings.speed,
+            variables: variablesFor(settings) }) });
+        if (!r.ok) throw new Error();
+        applied.current = next; used.current = settings; setError('');
+      } catch { setError('Could not change speed or voice on this call. It applies from the next call.'); }
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [settings, live]);
+
   const start = async previewVoice => {
     preview.current = Boolean(previewVoice);
     const s = previewVoice ? { ...settings, voice: previewVoice } : settings;
     sent.current = JSON.stringify(variablesFor(s));
+    applied.current = `${s.voice} ${s.speed}`; control.current = null;
     stopTimer(); nudged.current = false; language.current = s.language;
     setHandoff(null); log.current = []; callId.current = null; used.current = s;
     setError(''); setLines([]); heardAt.current = delay.current = null; setStatus('Connecting');
@@ -140,6 +159,7 @@ function App() {
       ...(previewVoice && { firstMessage: 'Hi, I am Aria from Aura Skincare. This is how I sound.', maxDurationSeconds: 20 }) });
       if (!call) throw new Error();
       callId.current = call.id;
+      control.current = call.monitor?.controlUrl;
     }
     catch { setError('Could not start the call. Try again shortly.'); setStatus('Ready'); }
   };

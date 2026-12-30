@@ -2,6 +2,7 @@ import express from 'express';
 import mongoose from 'mongoose';
 import { buildRecord } from './record.js';
 import { buildStats } from './stats.js';
+import { handoffRequest } from './speed.js';
 
 const Mixed = mongoose.Schema.Types.Mixed;
 export const ToolLog = mongoose.model('ToolLog', new mongoose.Schema({
@@ -15,6 +16,16 @@ export const callRoutes = express.Router()
   .get('/', async (req, res) => res.json(await Call.find().sort('-createdAt').limit(50).lean()))
   .get('/stats', async (req, res) => res.json(buildStats(await Call.find({}, 'callId record').sort('-createdAt').lean())))
   .get('/handoff/:id', async (req, res) => res.json(await mongoose.model('Handoff').findOne({ callId: req.params.id }).lean()))
+  .post('/speed', async (req, res) => {
+    const request = handoffRequest(req.body);
+    if (!request) return res.sendStatus(400);
+    try {
+      const r = await fetch(request.url, { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(request.body), signal: AbortSignal.timeout(8000) });
+      if (!r.ok) console.error('handoff', r.status, await r.text());
+      res.sendStatus(r.ok ? 204 : 502);
+    } catch (err) { console.error('handoff', err.message); res.sendStatus(502); }
+  })
   .post('/', async (req, res) => {
     const { vapiCallId, transcript, settings } = req.body ?? {};
     if (typeof vapiCallId !== 'string' || !Array.isArray(transcript)) return res.sendStatus(400);

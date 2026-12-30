@@ -30,7 +30,7 @@ export function useSettings() {
 
 export function Panel({ settings, onChange, onPreview, inCall }) {
   const change = key => e => onChange({ ...settings, [key]: key === 'speed' ? Number(e.target.value) : e.target.value });
-  const note = inCall && <em> Applies from next call</em>;
+  const note = inCall && <em> Changes during this call</em>;
   const select = (key, label, options, extra) => (
     <label>{label}{extra}
       <select value={settings[key]} onChange={change(key)}>{options.map(o => <option key={o}>{o}</option>)}</select>
