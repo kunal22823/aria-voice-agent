@@ -13,3 +13,8 @@ test('failed verification is unresolved', () => {
   assert.equal(r.resolution_status, 'UNRESOLVED');
   assert.equal(r.customer_verified, false);
 });
+
+test('damage without a handoff is flagged', () => {
+  const r = buildRecord([{ role: 'user', text: 'थोड़ा damage है' }], [{ name: 'get_order_details', ok: true, orderId: 'ORD-104' }]);
+  assert.deepEqual([r.customer_intent, r.resolution_status, r.customer_sentiment], ['DAMAGED_PRODUCT', 'UNRESOLVED', 'NEGATIVE']);
+});

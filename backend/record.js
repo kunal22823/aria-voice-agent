@@ -7,18 +7,21 @@ export function buildRecord(transcript, logs, settings = {}) {
   const used = [...new Set(logs.map(l => l.name))];
   const handoff = ok('transfer_to_human');
   const order = [...logs].reverse().find(l => l.orderId && l.ok)?.orderId ?? null;
-  const intent = used.includes('cancel_order') || /cancel|कैंसल|रद्द/i.test(said) ? 'CANCEL_ORDER'
+  const damaged = /damage|broken|defective|टूट|खराब|डैमेज|kharab|toot/i.test(said);
+  const intent = damaged ? 'DAMAGED_PRODUCT'
+    : used.includes('cancel_order') || /cancel|कैंसल|रद्द/i.test(said) ? 'CANCEL_ORDER'
     : /return|refund|वापस|रिफंड/i.test(said) ? 'RETURN_REQUEST'
     : used.includes('get_order_details') ? 'ORDER_STATUS'
     : handoff ? 'HUMAN_HANDOFF' : 'GENERAL_QUERY';
   const failed = logs.length > 0 && !ok('get_order_details') && !ok('cancel_order')
     && !logs.some(l => l.error === 'NOT_CANCELLABLE');
-  const status = handoff ? 'ESCALATED' : !said || failed ? 'UNRESOLVED' : 'RESOLVED';
+  const status = handoff ? 'ESCALATED' : !said || failed || damaged ? 'UNRESOLVED' : 'RESOLVED';
   const hindi = /[\u0900-\u097F]/.test(said), latin = /[a-z]{2,}/i.test(said);
   const language = hinglish.test(said) || (hindi && latin) ? 'Hinglish' : hindi ? 'Hindi' : 'English';
-  const sentiment = /angry|worst|bad|useless|damaged|broken|complain|खराब|टूट|बेकार|गुस्सा|kharab|bekar/i.test(said) ? 'NEGATIVE'
+  const sentiment = /angry|worst|bad|useless|damage|डैमेज|broken|complain|खराब|टूट|बेकार|गुस्सा|kharab|bekar/i.test(said) ? 'NEGATIVE'
     : /thank|great|good|धन्यवाद|शुक्रिया|shukriya|accha/i.test(said) ? 'POSITIVE' : 'NEUTRAL';
   const outcome = ok('cancel_order') ? 'The order was cancelled.' : handoff ? 'Handed off to a human.'
+    : damaged ? 'Damage reported, but not handed to a human.'
     : status === 'RESOLVED' ? 'Answered by Aria.' : 'Not resolved.';
   return {
     customer_intent: intent, order_id: order, customer_verified: ok('get_order_details'),
