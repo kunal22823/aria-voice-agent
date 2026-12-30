@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { useEffect, useRef, useState } from 'react';
 import VapiModule from '@vapi-ai/web';
 import './style.css';
+import { Panel, useSettings, voiceFor, variablesFor } from './settings.jsx';
 
 const { VITE_VAPI_PUBLIC_KEY: KEY, VITE_VAPI_ASSISTANT_ID: ID, VITE_API_URL: API = '' } = import.meta.env;
 const Vapi = VapiModule.default ?? VapiModule; // CommonJS interop
@@ -12,6 +13,8 @@ function App() {
   const [lines, setLines] = useState([]);
   const [orders, setOrders] = useState([]);
   const [error, setError] = useState('');
+  const [settings, setSettings] = useSettings();
+  const preview = useRef(false), sent = useRef('');
   const heardAt = useRef(null), delay = useRef(null);
 
   const loadOrders = async () => {
@@ -34,15 +37,15 @@ function App() {
     if (!vapi) { setError('Voice is not set up: the Vapi public key is missing.'); return; }
     const on = {
       'call-start': () => setStatus('Listening'),
-      'call-end': () => { setStatus('Ready'); loadOrders(); },
+      'call-end': () => { preview.current = false; setStatus('Ready'); loadOrders(); },
       'speech-start': () => {
         setStatus('Speaking');
         if (heardAt.current) delay.current = (Date.now() - heardAt.current) / 1000;
         heardAt.current = null;
       },
-      'speech-end': () => { setStatus('Listening'); loadOrders(); },
+      'speech-end': () => { setStatus('Listening'); loadOrders(); if (preview.current) vapi.stop(); },
       message: m => {
-        if (m.type !== 'transcript' || m.transcriptType !== 'final') return;
+        if (preview.current || m.type !== 'transcript' || m.transcriptType !== 'final') return;
         const line = { role: m.role, text: m.transcript, time: new Date().toLocaleTimeString() };
         if (m.role === 'user') { heardAt.current = Date.now(); setStatus('Thinking'); }
         else { line.delay = delay.current; delay.current = null; }
@@ -54,13 +57,30 @@ function App() {
     return () => { Object.entries(on).forEach(([k, f]) => vapi.off(k, f)); };
   }, []);
 
-  const start = async () => {
+  // Send changed wording settings into the live call, after typing pauses.
+  useEffect(() => {
+    if (preview.current || !['Listening', 'Thinking', 'Speaking'].includes(status)) return;
+    const v = variablesFor(settings), next = JSON.stringify(v);
+    if (next === sent.current) return;
+    const timer = setTimeout(() => {
+      sent.current = next;
+      vapi.send({ type: 'add-message', triggerResponseEnabled: false, message: { role: 'system',
+        content: `From your next reply: Tone: ${v.tone} Language: ${v.language}. Length: ${v.length}. Manager note: ${v.custom}. Store policies always override these.` } });
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [settings, status]);
+
+  const start = async previewVoice => {
+    preview.current = Boolean(previewVoice);
+    const s = previewVoice ? { ...settings, voice: previewVoice } : settings;
+    sent.current = JSON.stringify(variablesFor(s));
     setError(''); setLines([]); heardAt.current = delay.current = null; setStatus('Connecting');
     try {
       const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
       mic.getTracks().forEach(t => t.stop());
     } catch { setError('Microphone is blocked. Allow it in your browser’s address bar, then start again.'); setStatus('Ready'); return; }
-    try { if (!(await vapi.start(ID))) throw new Error(); }
+    try { if (!(await vapi.start(ID, { voice: voiceFor(s), variableValues: variablesFor(s),
+      ...(previewVoice && { firstMessage: 'Hi, I am Aria from Aura Skincare. This is how I sound.', maxDurationSeconds: 20 }) }))) throw new Error(); }
     catch { setError('Could not start the call. Try again shortly.'); setStatus('Ready'); }
   };
 
@@ -71,7 +91,7 @@ function App() {
         <p>Aura Skincare support in English, Hindi or Hinglish.</p>
         <div className="bar">
           {status === 'Ready'
-            ? <button onClick={start} disabled={!vapi}>Start call</button>
+            ? <button onClick={() => start()} disabled={!vapi}>Start call</button>
             : <button className="end" onClick={() => { vapi.stop(); setStatus('Ready'); }}>End call</button>}
           <strong role="status">{status}</strong>
         </div>
@@ -87,6 +107,7 @@ function App() {
         </ol>
       </section>
       <aside>
+        <Panel settings={settings} onChange={setSettings} onPreview={start} inCall={status !== 'Ready'} />
         <h2>Test orders</h2>
         {orders.map(o => (
           <p key={o.orderId}><b>{o.orderId}</b> digits {o.phoneLast4}<br />{o.customerName}, {o.status}</p>

@@ -9,3 +9,7 @@ button{background:var(--leaf);color:#fff;border:0;border-radius:24px;padding:12p
 button:disabled{opacity:.5}.end,.error{--leaf:var(--bad)}.error{color:var(--bad)}
 ol{list-style:none;padding:0}li{margin:8px 0;padding:8px 12px;border-radius:8px}
 li.assistant{background:var(--soft)}li.user{margin-left:32px;border:1px solid var(--soft)}
+fieldset{border:1px solid var(--soft);border-radius:8px;margin:0;min-width:0}
+fieldset>label{display:block;margin:8px 0}
+fieldset select,fieldset textarea,fieldset input[type=range]{display:block;width:100%;box-sizing:border-box;font:inherit}
+fieldset button{padding:4px 12px;margin-left:8px}
