@@ -17,6 +17,7 @@ function App() {
   const [error, setError] = useState('');
   const [settings, setSettings] = useSettings();
   const preview = useRef(false), sent = useRef('');
+  const quiet = useRef(null), nudged = useRef(false), language = useRef('Auto-detect');
   const log = useRef([]), callId = useRef(null), used = useRef(null);
   const [saved, setSaved] = useState(0);
   const [handoff, setHandoff] = useState(null);
@@ -63,19 +64,37 @@ function App() {
     } catch { setError('The call ended, but its record could not be saved.'); }
   };
 
+  // Silence: check in once, then say goodbye and end the call.
+  const stopTimer = () => clearTimeout(quiet.current);
+  const startTimer = () => {
+    stopTimer();
+    quiet.current = setTimeout(() => {
+      const hindi = language.current === 'Hindi';
+      if (nudged.current) {
+        vapi.say(hindi ? 'आपकी आवाज़ नहीं आ रही है, इसलिए मैं कॉल समाप्त कर रही हूँ। धन्यवाद।'
+          : 'I still cannot hear you, so I will end the call. Thank you for calling Aura Skincare.', true);
+      } else {
+        nudged.current = true;
+        vapi.say(hindi ? 'क्या आप अभी भी लाइन पर हैं?' : 'Are you still there?');
+      }
+    }, 9000);
+  };
+
   useEffect(() => {
     loadOrders();
     if (!vapi) { setError('Voice is not set up: the Vapi public key is missing.'); return; }
     const on = {
       'call-start': () => setStatus('Listening'),
-      'call-end': () => { saveCall(); preview.current = false; setStatus('Ready'); loadOrders(); },
+      'call-end': () => { stopTimer(); saveCall(); preview.current = false; setStatus('Ready'); loadOrders(); },
       'speech-start': () => {
+        stopTimer();
         setStatus('Speaking');
         if (heardAt.current) delay.current = (Date.now() - heardAt.current) / 1000;
         heardAt.current = null;
       },
-      'speech-end': () => { setStatus('Listening'); loadOrders(); if (preview.current) vapi.stop(); },
+      'speech-end': () => { setStatus('Listening'); loadOrders(); if (preview.current) vapi.stop(); else startTimer(); },
       message: m => {
+        if (m.type === 'transcript' && m.role === 'user') { stopTimer(); nudged.current = false; }
         if (preview.current || m.type !== 'transcript' || m.transcriptType !== 'final') return;
         const line = { role: m.role, text: m.transcript, time: new Date().toLocaleTimeString() };
         if (m.role === 'user') { heardAt.current = Date.now(); setStatus('Thinking'); }
@@ -83,7 +102,10 @@ function App() {
         log.current.push(line);
         setLines(l => [...l, line]);
       },
-      error: () => { setError('The call failed. Check your connection and try again.'); setStatus('Ready'); vapi.stop(); }
+      error: e => {
+        stopTimer();
+        // The voice library reports a server-side hang-up as an error; call-end handles it.
+        if (/meeting has ended|ejected/i.test(JSON.stringify(e) ?? '')) return; setError('The call failed. Check your connection and try again.'); setStatus('Ready'); vapi.stop(); }
     };
     Object.entries(on).forEach(([k, f]) => vapi.on(k, f));
     return () => { Object.entries(on).forEach(([k, f]) => vapi.off(k, f)); };
@@ -106,6 +128,7 @@ function App() {
     preview.current = Boolean(previewVoice);
     const s = previewVoice ? { ...settings, voice: previewVoice } : settings;
     sent.current = JSON.stringify(variablesFor(s));
+    stopTimer(); nudged.current = false; language.current = s.language;
     setHandoff(null); log.current = []; callId.current = null; used.current = s;
     setError(''); setLines([]); heardAt.current = delay.current = null; setStatus('Connecting');
     try {
@@ -129,7 +152,7 @@ function App() {
         <div className="bar">
           {status === 'Ready'
             ? <button onClick={() => start()} disabled={!vapi}>Start call</button>
-            : <button className="end" onClick={() => { vapi.stop(); setStatus('Ready'); }}>End call</button>}
+            : <button className="end" onClick={() => { stopTimer(); vapi.stop(); setStatus('Ready'); }}>End call</button>}
           <strong role="status">{status}</strong>
         </div>
         {error && <p className="error" role="alert">{error}</p>}
