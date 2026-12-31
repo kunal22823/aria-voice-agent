@@ -1,0 +1,37 @@
+:root{color-scheme:light dark;--bg:#f4f5f7;--card:#fff;--ink:#1b2433;--muted:#5d6779;--line:#dde1e8;--brand:#1f3a5f;--soft:#eef2f7;--bad:#9b2c2c}
+@media(prefers-color-scheme:dark){:root{--bg:#10141b;--card:#181e28;--ink:#e8ebf0;--muted:#9aa4b5;--line:#2c3544;--brand:#3b6399;--soft:#202938;--bad:#f09a9a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1120px;margin:auto;padding:0 20px 40px;display:grid;gap:24px;grid-template-columns:minmax(0,1fr) 320px;align-items:start}
+main::before{content:"AURA SKINCARE  |  CUSTOMER SUPPORT";white-space:pre;grid-column:1/-1;padding:18px 0 14px;border-bottom:2px solid var(--brand);font-weight:600;font-size:13px;letter-spacing:.14em}
+section,aside{min-width:0}
+aside{display:grid;gap:16px}
+h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:600;line-height:1.25}
+h1{font-size:2rem;margin:0}h1+p{margin:4px 0 16px;color:var(--muted)}
+h2{font-size:1.2rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{margin:16px 0 4px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.bar{display:flex;gap:16px;align-items:center;padding:16px;background:var(--card);border:1px solid var(--line);border-radius:6px}
+.bar strong{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+button{background:var(--brand);color:#fff;border:1px solid var(--brand);border-radius:4px;padding:9px 22px;font:inherit;font-weight:500;cursor:pointer}
+button:hover{filter:brightness(1.12)}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.end{background:#9b2c2c;border-color:#9b2c2c}.error{color:var(--bad)}
+ol{list-style:none;padding:8px 16px;margin:16px 0;background:var(--card);border:1px solid var(--line);border-radius:6px}
+li{padding:10px 0;border-bottom:1px solid var(--line)}li:last-child{border:0}
+li b{color:var(--brand)}li.assistant b{color:var(--ink)}
+small{color:var(--muted)}
+fieldset{margin:0;min-width:0;padding:8px 16px 16px;background:var(--card);border:1px solid var(--line);border-radius:6px}
+legend{font-family:Georgia,serif;font-weight:600;font-size:1.05rem;padding:0 6px}
+fieldset>label{display:block;margin:12px 0;font-weight:500}
+fieldset select,fieldset textarea,fieldset input[type=range]{display:block;width:100%;margin-top:4px;font:inherit;accent-color:var(--brand)}
+select,textarea{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:7px 8px}
+fieldset button{background:transparent;color:var(--ink);border-color:var(--line);padding:3px 12px;margin-left:8px;font-size:13px}
+aside>p{margin:-8px 0 0;padding:10px 14px;background:var(--card);border:1px solid var(--line);border-radius:6px}
+aside h2{margin:8px 0 0}
+details{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0}
+summary{cursor:pointer}
+pre{overflow-x:auto;background:var(--soft);padding:12px;border-radius:4px;font-size:13px}
+.handoff{background:var(--soft);border-left:3px solid var(--brand);padding:8px 16px;margin:16px 0}
+.handoff h2{margin-top:4px}
+a{color:var(--brand)}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}}
