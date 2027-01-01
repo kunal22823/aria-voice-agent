@@ -3,7 +3,6 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:1120px;margin:auto;padding:0 20px 40px;display:grid;gap:24px;grid-template-columns:minmax(0,1fr) 320px;align-items:start}
-main::before{content:"AURA SKINCARE  |  CUSTOMER SUPPORT";white-space:pre;grid-column:1/-1;padding:18px 0 14px;border-bottom:2px solid var(--brand);font-weight:600;font-size:13px;letter-spacing:.14em}
 section,aside{min-width:0}
 aside{display:grid;gap:16px}
 h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:600;line-height:1.25}
@@ -35,3 +34,10 @@ pre{overflow-x:auto;background:var(--soft);padding:12px;border-radius:4px;font-s
 .handoff h2{margin-top:4px}
 a{color:var(--brand)}
 @media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}}
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:4px 24px;padding:0 max(20px,calc((100% - 1080px)/2));background:var(--card);border-bottom:2px solid var(--brand);margin-bottom:24px}
+nav span{font-family:Georgia,serif;font-weight:600;font-size:1.1rem;margin-right:auto;padding:14px 0}
+nav a{color:var(--muted);text-decoration:none;font-weight:500;padding:14px 0 11px;border-bottom:3px solid transparent}
+nav a[aria-current]{color:var(--ink);border-bottom-color:var(--brand)}
+nav em{font-size:13px;color:var(--muted)}
+main[hidden],.page[hidden]{display:none}
+.page{max-width:1120px;margin:auto;padding:0 20px 40px}.page.narrow{max-width:600px}

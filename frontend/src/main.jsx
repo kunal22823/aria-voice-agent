@@ -10,7 +10,16 @@ const { VITE_VAPI_PUBLIC_KEY: KEY, VITE_VAPI_ASSISTANT_ID: ID, VITE_API_URL: API
 const Vapi = VapiModule.default ?? VapiModule; // CommonJS interop
 const vapi = KEY ? new Vapi(KEY) : null;
 
+const PAGES = { call: 'Call', dashboard: 'Dashboard', settings: 'Settings' };
+const pageFromHash = () => (Object.hasOwn(PAGES, location.hash.slice(1)) ? location.hash.slice(1) : 'call');
+
 function App() {
+  const [page, setPage] = useState(pageFromHash);
+  useEffect(() => {
+    const change = () => setPage(pageFromHash());
+    window.addEventListener('hashchange', change);
+    return () => window.removeEventListener('hashchange', change);
+  }, []);
   const [status, setStatus] = useState('Ready');
   const [lines, setLines] = useState([]);
   const [orders, setOrders] = useState([]);
@@ -165,7 +174,15 @@ function App() {
   };
 
   return (
-    <main>
+    <>
+    <nav>
+      <span>Aura Skincare Support</span>
+      {Object.entries(PAGES).map(([id, name]) => (
+        <a key={id} href={`#${id}`} aria-current={page === id ? 'page' : undefined}>{name}</a>
+      ))}
+      {status !== 'Ready' && <em>Call: {status}</em>}
+    </nav>
+    <main hidden={page !== 'call'}>
       <section>
         <h1>Talk to Aria</h1>
         <p>Aura Skincare support in English, Hindi or Hinglish.</p>
@@ -192,11 +209,8 @@ function App() {
             </li>
           ))}
         </ol>
-        <Dashboard api={API} refresh={saved} />
-        <History api={API} refresh={saved} />
       </section>
       <aside>
-        <Panel settings={settings} onChange={setSettings} onPreview={start} inCall={status !== 'Ready'} />
         <h2>Test orders</h2>
         {orders.map(o => (
           <p key={o.orderId}><b>{o.orderId}</b> digits {o.phoneLast4}<br />{o.customerName}, {o.status}</p>
@@ -204,6 +218,16 @@ function App() {
         <button onClick={reset}>Reset demo data</button>
       </aside>
     </main>
+    <div className="page" hidden={page !== 'dashboard'}>
+        <Dashboard api={API} refresh={saved} />
+        <History api={API} refresh={saved} />
+    </div>
+    <div className="page narrow" hidden={page !== 'settings'}>
+      <h1>Settings</h1>
+      {error && <p className="error">{error}</p>}
+        <Panel settings={settings} onChange={setSettings} onPreview={start} inCall={status !== 'Ready'} />
+    </div>
+    </>
   );
 }
 createRoot(document.getElementById('root')).render(<App />);
